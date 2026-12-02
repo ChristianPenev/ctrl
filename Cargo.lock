@@ -4388,6 +4388,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctrl"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "settings",
+ "ui",
+ "workspace",
+]
+
+[[package]]
 name = "ctrlc"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -22761,6 +22771,7 @@ dependencies = [
  "copilot_chat",
  "copilot_ui",
  "crashes",
+ "ctrl",
  "dap_adapters",
  "db",
  "debug_adapter_extension",

@@ -11,6 +11,9 @@ default-run = "ctrl"
 workspace = true
 
 [features]
+# Build without Ctrl's layer (plain Zed) with `--no-default-features`.
+default = ["ctrl"]
+ctrl = ["dep:ctrl"]
 tracy = ["ztracing/tracy"]
 # LEAK_BACKTRACE=1 cargo run --features zed/track-project-leak --profile release-fast
 track-project-leak = ["gpui/leak-detection"]
@@ -97,6 +100,7 @@ copilot.workspace = true
 copilot_chat.workspace = true
 copilot_ui.workspace = true
 crashes.workspace = true
+ctrl = { workspace = true, optional = true }
 dap_adapters.workspace = true
 db.workspace = true
 debug_adapter_extension.workspace = true
