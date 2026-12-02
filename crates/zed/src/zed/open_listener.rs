@@ -155,7 +155,7 @@ impl OpenRequest {
         }
 
         for url in request.urls {
-            // CTRL registers the `ctrl://` scheme; route it through Zed's `zed://` handlers.
+            // Ctrl registers the `ctrl://` scheme; route it through Zed's `zed://` handlers.
             let url = match url.strip_prefix("ctrl://") {
                 Some(rest) => format!("zed://{rest}"),
                 None => url,

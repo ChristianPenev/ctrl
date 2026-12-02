@@ -199,7 +199,7 @@ impl ReleaseChannel {
 
     /// Returns whether we want to poll for updates for this [`ReleaseChannel`]
     ///
-    /// CTRL: always false. Zed's updater would replace this fork with official Zed.
+    /// Ctrl: always false. Zed's updater would replace this fork with official Zed.
     pub fn poll_for_updates(&self) -> bool {
         false
     }
@@ -207,10 +207,10 @@ impl ReleaseChannel {
     /// Returns the display name for this [`ReleaseChannel`].
     pub fn display_name(&self) -> &'static str {
         match self {
-            ReleaseChannel::Dev => "CTRL Dev",
-            ReleaseChannel::Nightly => "CTRL Nightly",
-            ReleaseChannel::Preview => "CTRL Preview",
-            ReleaseChannel::Stable => "CTRL",
+            ReleaseChannel::Dev => "Ctrl Dev",
+            ReleaseChannel::Nightly => "Ctrl Nightly",
+            ReleaseChannel::Preview => "Ctrl Preview",
+            ReleaseChannel::Stable => "Ctrl",
         }
     }
 
@@ -229,10 +229,10 @@ impl ReleaseChannel {
     /// This also has to match the bundle identifier for Zed on macOS.
     pub fn app_id(&self) -> &'static str {
         match self {
-            ReleaseChannel::Dev => "dev.ctrl.CTRL-Dev",
-            ReleaseChannel::Nightly => "dev.ctrl.CTRL-Nightly",
-            ReleaseChannel::Preview => "dev.ctrl.CTRL-Preview",
-            ReleaseChannel::Stable => "dev.ctrl.CTRL",
+            ReleaseChannel::Dev => "dev.ctrl.Ctrl-Dev",
+            ReleaseChannel::Nightly => "dev.ctrl.Ctrl-Nightly",
+            ReleaseChannel::Preview => "dev.ctrl.Ctrl-Preview",
+            ReleaseChannel::Stable => "dev.ctrl.Ctrl",
         }
     }
 
