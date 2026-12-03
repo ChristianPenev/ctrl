@@ -7037,6 +7037,13 @@ impl Workspace {
             SharedString::from(&title),
         );
         self.last_window_title = Some(title);
+        // The title bar draws this title and re-renders when the workspace notifies.
+        cx.notify(self.weak_self.entity_id());
+    }
+
+    /// The title last applied to the window, built from `window_title_format`.
+    pub fn window_title(&self) -> Option<&str> {
+        self.last_window_title.as_deref()
     }
 
     fn is_window_edited(&self, cx: &App) -> bool {

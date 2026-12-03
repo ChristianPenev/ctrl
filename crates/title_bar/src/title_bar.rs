@@ -372,6 +372,31 @@ impl Render for TitleBar {
 
         children.push(self.render_collaborator_list(window, cx).into_any_element());
 
+        if let Some(window_title) = self
+            .workspace
+            .upgrade()
+            .and_then(|workspace| workspace.read(cx).window_title().map(SharedString::new))
+        {
+            // Absolutely positioned so it stays centered on the window regardless of
+            // how wide the items on either side are, and has no hitbox so clicks and
+            // window dragging pass through to the title bar.
+            children.push(
+                h_flex()
+                    .absolute()
+                    .inset_0()
+                    .justify_center()
+                    .child(
+                        div().max_w(relative(0.4)).child(
+                            Label::new(window_title)
+                                .size(LabelSize::Small)
+                                .color(Color::Muted)
+                                .truncate(),
+                        ),
+                    )
+                    .into_any_element(),
+            );
+        }
+
         if title_bar_settings.show_onboarding_banner {
             if let Some(banner) = &self.banner {
                 children.push(banner.clone().into_any_element())
