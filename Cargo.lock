@@ -4391,10 +4391,20 @@ dependencies = [
 name = "ctrl"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "credentials_provider",
+ "futures 0.3.34",
  "gpui",
+ "http_client",
+ "serde",
+ "serde_json",
  "settings",
  "ui",
+ "ui_input",
+ "util",
  "workspace",
+ "zed_credentials_provider",
 ]
 
 [[package]]
