@@ -126,6 +126,7 @@ pub enum IconName {
     FastForwardOff,
     FastForwardUltrafast,
     File,
+    FileAdd,
     FileCode,
     FileCodeOff,
     FileDiff,

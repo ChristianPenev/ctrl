@@ -2456,6 +2456,62 @@ impl ProjectPanel {
         });
     }
 
+    fn render_worktree_root_buttons(
+        &self,
+        root: SelectedEntry,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let add_entry_button =
+            |id: &'static str, icon: IconName, is_dir: bool, cx: &mut Context<Self>| {
+                let (tooltip, action): (&'static str, Box<dyn Action>) = if is_dir {
+                    ("New Folder", Box::new(NewDirectory))
+                } else {
+                    ("New File", Box::new(NewFile))
+                };
+                IconButton::new(id, icon)
+                    .icon_size(IconSize::Small)
+                    .tooltip(Tooltip::for_action_title(tooltip, action.as_ref()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        // Without this, the new entry would land next to whatever is selected in
+                        // another root folder instead of in the folder whose button was clicked.
+                        if this
+                            .selection
+                            .is_none_or(|selection| selection.worktree_id != root.worktree_id)
+                        {
+                            this.selection = Some(root);
+                        }
+                        this.add_entry(is_dir, window, cx);
+                    }))
+            };
+
+        h_flex()
+            .gap_0p5()
+            .pr_1()
+            .child(add_entry_button(
+                "worktree-root-new-file",
+                IconName::FileAdd,
+                false,
+                cx,
+            ))
+            .child(add_entry_button(
+                "worktree-root-new-folder",
+                IconName::FolderAdd,
+                true,
+                cx,
+            ))
+            .child(
+                IconButton::new("worktree-root-collapse-all", IconName::ListCollapse)
+                    .icon_size(IconSize::Small)
+                    .tooltip(Tooltip::for_action_title(
+                        "Collapse Folders in Explorer",
+                        &CollapseAllEntries,
+                    ))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.collapse_all_entries(&CollapseAllEntries, window, cx)
+                    })),
+            )
+    }
+
     fn new_file(&mut self, _: &NewFile, window: &mut Window, cx: &mut Context<Self>) {
         self.add_entry(false, window, cx)
     }
@@ -6146,6 +6202,15 @@ impl ProjectPanel {
         const GROUP_NAME: &str = "project_entry";
 
         let kind = details.kind;
+        let is_worktree_root = kind.is_dir() && details.path.is_empty() && !details.is_editing;
+        let worktree_root_buttons = is_worktree_root.then(|| {
+            let root = SelectedEntry {
+                worktree_id: details.worktree_id,
+                entry_id,
+            };
+            self.render_worktree_root_buttons(root, cx)
+                .into_any_element()
+        });
         let is_sticky = details.sticky.is_some();
         let sticky_index = details.sticky.as_ref().map(|this| this.sticky_index);
         let settings = ProjectPanelSettings::get_global(cx);
@@ -6734,6 +6799,9 @@ impl ProjectPanel {
                             )
                         },
                     )
+                    .when_some(worktree_root_buttons, |this, buttons| {
+                        this.end_slot_on_hover(buttons)
+                    })
                     .map(|this| {
                         let decoration_color =
                             entry_diagnostic_aware_icon_decoration_and_color(diagnostic_severity)
