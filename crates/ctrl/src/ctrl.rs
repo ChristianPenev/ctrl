@@ -445,6 +445,9 @@ impl CtrlPanel {
                                         )
                                         .on_click(toggle_from_arrow),
                                     )
+                                    .when_some(status_emoji(&status), |this, emoji| {
+                                        this.child(Label::new(emoji).size(LabelSize::Small))
+                                    })
                                     .child(
                                         Label::new(status)
                                             .size(LabelSize::Small)
@@ -483,6 +486,26 @@ impl CtrlPanel {
             )
             .into_any_element()
     }
+}
+
+/// Matches on keywords rather than exact names because Jira workflows name
+/// their statuses differently per project. The order matters: a status like
+/// "Ready for review" should read as review, not ready.
+fn status_emoji(status: &str) -> Option<&'static str> {
+    const KEYWORD_EMOJIS: &[(&[&str], &str)] = &[
+        (&["block"], "⛔"),
+        (&["review"], "👀"),
+        (&["test", "qa"], "🧪"),
+        (&["progress"], "🚧"),
+        (&["ready"], "🟢"),
+        (&["done", "closed", "resolved"], "✅"),
+        (&["to do", "todo", "backlog"], "📋"),
+    ];
+    let status = status.to_lowercase();
+    KEYWORD_EMOJIS
+        .iter()
+        .find(|(keywords, _)| keywords.iter().any(|keyword| status.contains(keyword)))
+        .map(|(_, emoji)| *emoji)
 }
 
 /// Groups issues in the configured status order; statuses missing from the
@@ -585,6 +608,19 @@ mod tests {
             summary: String::new(),
             status: status.into(),
         }
+    }
+
+    #[test]
+    fn test_status_emoji() {
+        assert_eq!(status_emoji("In Progress"), Some("🚧"));
+        assert_eq!(status_emoji("Ready for dev"), Some("🟢"));
+        assert_eq!(status_emoji("Waiting review"), Some("👀"));
+        assert_eq!(status_emoji("Ready for review"), Some("👀"));
+        assert_eq!(status_emoji("Blocked"), Some("⛔"));
+        assert_eq!(status_emoji("In QA"), Some("🧪"));
+        assert_eq!(status_emoji("To Do"), Some("📋"));
+        assert_eq!(status_emoji("Done"), Some("✅"));
+        assert_eq!(status_emoji("Something custom"), None);
     }
 
     #[test]
