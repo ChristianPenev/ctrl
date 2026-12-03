@@ -1,0 +1,8 @@
+<svg width="96" height="96" viewBox="100 100 824 824" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<clipPath id="ctrl_logo_dome"><path d="M264 610A248 248 0 0 1 760 610Z"/></clipPath>
+</defs>
+<rect x="124" y="124" width="776" height="776" rx="161" stroke="black" stroke-width="48"/>
+<path clip-path="url(#ctrl_logo_dome)" fill-rule="evenodd" clip-rule="evenodd" d="M264 610A248 248 0 0 1 760 610Z M250 415H774V432H250Z M377 527a78 78 0 1 0 156 0a78 78 0 1 0 -156 0Z M407 500a22 22 0 1 0 44 0a22 22 0 1 0 -44 0Z M574 566a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="black"/>
+<path d="M262 631H762L780 652H244Z" fill="black"/>
+</svg>

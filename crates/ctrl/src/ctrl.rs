@@ -130,7 +130,7 @@ impl Panel for CtrlPanel {
     }
 
     fn icon(&self, _window: &Window, _cx: &App) -> Option<IconName> {
-        Some(IconName::Control)
+        Some(IconName::Ctrl)
     }
 
     fn icon_tooltip(&self, _window: &Window, _cx: &App) -> Option<&'static str> {

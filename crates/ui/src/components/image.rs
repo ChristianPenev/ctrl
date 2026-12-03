@@ -15,6 +15,7 @@ use crate::traits::transformable::Transformable;
 #[strum(serialize_all = "snake_case")]
 pub enum VectorName {
     BusinessStamp,
+    CtrlLogo,
     VipStamp,
     Grid,
     ProTrialStamp,

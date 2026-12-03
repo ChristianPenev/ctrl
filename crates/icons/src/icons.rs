@@ -83,6 +83,7 @@ pub enum IconName {
     Copy,
     CountdownTimer,
     Crosshair,
+    Ctrl,
     CursorIBeam,
     Dash,
     Debug,
