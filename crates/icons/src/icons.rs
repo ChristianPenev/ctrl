@@ -177,6 +177,7 @@ pub enum IconName {
     Image,
     Inception,
     Info,
+    Jira,
     Json,
     Keyboard,
     LineHeight,

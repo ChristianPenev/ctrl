@@ -1,13 +1,13 @@
 mod jira;
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use gpui::{
     Action, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, Render,
-    SharedString, Subscription, Task, Window, actions, px,
+    SharedString, Subscription, Task, Window, actions, px, rgb,
 };
 use settings::{RegisterSetting, Settings, SettingsStore};
-use ui::{ListItem, ListItemSpacing, Tooltip, prelude::*};
+use ui::{Disclosure, ListItem, ListItemSpacing, Tooltip, prelude::*};
 use ui_input::InputField;
 use util::ResultExt as _;
 use workspace::{
@@ -19,6 +19,7 @@ use crate::jira::{JiraIssue, JiraSettings, JiraUnauthorized};
 
 const JIRA_REFRESH_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const JIRA_API_TOKENS_URL: &str = "https://id.atlassian.com/manage-profile/security/api-tokens";
+const JIRA_BLUE: u32 = 0x2684FF;
 
 actions!(
     ctrl,
@@ -107,6 +108,7 @@ pub struct CtrlPanel {
     jira_issues: Option<Vec<JiraIssue>>,
     jira_error: Option<SharedString>,
     jira_fetching: bool,
+    collapsed_statuses: HashSet<String>,
     token_input: Entity<InputField>,
     token_task: Option<Task<()>>,
     fetch_task: Option<Task<()>>,
@@ -138,6 +140,7 @@ impl CtrlPanel {
             jira_issues: None,
             jira_error: None,
             jira_fetching: false,
+            collapsed_statuses: HashSet::default(),
             token_input,
             token_task: None,
             fetch_task: None,
@@ -197,7 +200,9 @@ impl CtrlPanel {
                                 JiraState::Ready
                             }
                             Err(_) => JiraState::NeedsToken {
-                                error: Some("The stored token is unreadable. Paste it again.".into()),
+                                error: Some(
+                                    "The stored token is unreadable. Paste it again.".into(),
+                                ),
                             },
                         }
                     }
@@ -299,6 +304,11 @@ impl CtrlPanel {
             .child(
                 h_flex()
                     .gap_1p5()
+                    .child(
+                        Icon::new(IconName::Jira)
+                            .size(IconSize::Small)
+                            .color(Color::Custom(rgb(JIRA_BLUE).into())),
+                    )
                     .child(Label::new("Jira tasks"))
                     .when_some(self.jira_issues.as_ref(), |this, issues| {
                         this.child(Label::new(issues.len().to_string()).color(Color::Muted))
@@ -348,19 +358,15 @@ impl CtrlPanel {
                     )
                     .child(self.token_input.clone())
                     .when_some(error.clone(), |this, error| {
-                        this.child(
-                            Label::new(error)
-                                .size(LabelSize::Small)
-                                .color(Color::Error),
-                        )
+                        this.child(Label::new(error).size(LabelSize::Small).color(Color::Error))
                     })
                     .child(
                         Button::new("ctrl-save-jira-token", "Save Token")
                             .style(ButtonStyle::Filled)
                             .full_width()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.save_jira_token(window, cx)
-                            })),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.save_jira_token(window, cx)),
+                            ),
                     )
                     .child(
                         Button::new("ctrl-create-jira-token", "Create an API token")
@@ -370,11 +376,18 @@ impl CtrlPanel {
                     )
                     .into_any_element()
             }
-            JiraState::Ready => self.render_jira_issues(),
+            JiraState::Ready => self.render_jira_issues(cx),
         }
     }
 
-    fn render_jira_issues(&self) -> AnyElement {
+    fn toggle_status_collapsed(&mut self, status: &str, cx: &mut Context<Self>) {
+        if !self.collapsed_statuses.remove(status) {
+            self.collapsed_statuses.insert(status.to_string());
+        }
+        cx.notify();
+    }
+
+    fn render_jira_issues(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(settings) = self.jira_settings.as_ref() else {
             return div().into_any_element();
         };
@@ -387,6 +400,8 @@ impl CtrlPanel {
             (Some(_), None) => None,
         };
 
+        let hover_background = cx.theme().colors().ghost_element_hover;
+
         v_flex()
             .id("ctrl-jira-issues")
             .flex_1()
@@ -398,15 +413,38 @@ impl CtrlPanel {
                 group_by_status(self.jira_issues.as_deref().unwrap_or_default(), settings)
                     .into_iter()
                     .map(|(status, issues)| {
+                        let is_open = !self.collapsed_statuses.contains(&status);
+                        let toggle = || {
+                            let status = status.clone();
+                            cx.listener(move |this, _, _, cx| {
+                                this.toggle_status_collapsed(&status, cx)
+                            })
+                        };
+                        let toggle_from_row = toggle();
+                        let toggle_from_arrow = toggle();
                         v_flex()
                             .px_1()
-                            .pb_2()
+                            .pb_1()
                             .child(
                                 h_flex()
-                                    .px_2()
-                                    .pt_2()
-                                    .pb_1()
+                                    .id(SharedString::from(format!("jira-status-{status}")))
+                                    .mt_1()
+                                    .px_1()
+                                    .py_0p5()
                                     .gap_1()
+                                    .rounded_sm()
+                                    .cursor_pointer()
+                                    .hover(move |style| style.bg(hover_background))
+                                    .on_click(toggle_from_row)
+                                    .child(
+                                        Disclosure::new(
+                                            SharedString::from(format!(
+                                                "jira-status-disclosure-{status}"
+                                            )),
+                                            is_open,
+                                        )
+                                        .on_click(toggle_from_arrow),
+                                    )
                                     .child(
                                         Label::new(status)
                                             .size(LabelSize::Small)
@@ -418,27 +456,29 @@ impl CtrlPanel {
                                             .color(Color::Disabled),
                                     ),
                             )
-                            .children(issues.into_iter().map(|issue| {
-                                let url = settings.issue_url(&issue.key);
-                                ListItem::new(SharedString::from(format!("jira-{}", issue.key)))
-                                    .spacing(ListItemSpacing::Sparse)
-                                    .child(
-                                        h_flex()
-                                            .gap_2()
-                                            .min_w_0()
-                                            .child(
-                                                Label::new(issue.key.clone())
-                                                    .size(LabelSize::Small)
-                                                    .color(Color::Muted),
-                                            )
-                                            .child(
-                                                Label::new(issue.summary.clone())
-                                                    .size(LabelSize::Small)
-                                                    .truncate(),
-                                            ),
-                                    )
-                                    .on_click(move |_, _, cx| cx.open_url(&url))
-                            }))
+                            .when(is_open, |this| {
+                                this.children(issues.into_iter().map(|issue| {
+                                    let url = settings.issue_url(&issue.key);
+                                    ListItem::new(SharedString::from(format!("jira-{}", issue.key)))
+                                        .spacing(ListItemSpacing::Sparse)
+                                        .child(
+                                            h_flex()
+                                                .gap_2()
+                                                .min_w_0()
+                                                .child(
+                                                    Label::new(issue.key.clone())
+                                                        .size(LabelSize::Small)
+                                                        .color(Color::Muted),
+                                                )
+                                                .child(
+                                                    Label::new(issue.summary.clone())
+                                                        .size(LabelSize::Small)
+                                                        .truncate(),
+                                                ),
+                                        )
+                                        .on_click(move |_, _, cx| cx.open_url(&url))
+                                }))
+                            })
                     }),
             )
             .into_any_element()
@@ -504,7 +544,12 @@ impl Panel for CtrlPanel {
         true
     }
 
-    fn set_position(&mut self, position: DockPosition, _window: &mut Window, cx: &mut Context<Self>) {
+    fn set_position(
+        &mut self,
+        position: DockPosition,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.position = position;
         cx.notify();
     }
@@ -547,7 +592,11 @@ mod tests {
         let settings = JiraSettings {
             site: "example.atlassian.net".into(),
             email: "me@example.com".into(),
-            statuses: vec!["In Progress".into(), "Ready for dev".into(), "Blocked".into()],
+            statuses: vec![
+                "In Progress".into(),
+                "Ready for dev".into(),
+                "Blocked".into(),
+            ],
             projects: Vec::new(),
         };
         let issues = [
