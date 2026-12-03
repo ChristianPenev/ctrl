@@ -179,6 +179,7 @@ pub enum IconName {
     Info,
     Jira,
     Json,
+    Key,
     Keyboard,
     LineHeight,
     Link,

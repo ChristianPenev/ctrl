@@ -1,10 +1,12 @@
+mod adf;
 mod jira;
+mod task_view;
 
 use std::{collections::HashSet, time::Duration};
 
 use gpui::{
-    Action, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, Render,
-    SharedString, Subscription, Task, Window, actions, px, rgb,
+    Action, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, Render,
+    SharedString, Subscription, Task, WeakEntity, Window, actions, px, rgb,
 };
 use settings::{RegisterSetting, Settings, SettingsStore};
 use ui::{Disclosure, ListItem, ListItemSpacing, Tooltip, prelude::*};
@@ -15,7 +17,10 @@ use workspace::{
     dock::{DockPosition, Panel, PanelEvent},
 };
 
-use crate::jira::{JiraIssue, JiraSettings, JiraUnauthorized};
+use crate::{
+    jira::{JiraIssue, JiraSettings, JiraUnauthorized},
+    task_view::JiraTaskView,
+};
 
 const JIRA_REFRESH_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const JIRA_API_TOKENS_URL: &str = "https://id.atlassian.com/manage-profile/security/api-tokens";
@@ -84,7 +89,8 @@ fn sync_panel_with_settings(
     let enabled = CtrlSettings::get_global(cx).enabled;
     match (enabled, workspace.panel::<CtrlPanel>(cx)) {
         (true, None) => {
-            let panel = cx.new(|cx| CtrlPanel::new(window, cx));
+            let workspace_handle = workspace.weak_handle();
+            let panel = cx.new(|cx| CtrlPanel::new(workspace_handle, window, cx));
             workspace.add_panel(panel, window, cx);
         }
         (false, Some(panel)) => workspace.remove_panel(&panel, window, cx),
@@ -100,6 +106,7 @@ enum JiraState {
 }
 
 pub struct CtrlPanel {
+    workspace: WeakEntity<Workspace>,
     focus_handle: FocusHandle,
     position: DockPosition,
     jira_settings: Option<JiraSettings>,
@@ -117,7 +124,7 @@ pub struct CtrlPanel {
 }
 
 impl CtrlPanel {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(workspace: WeakEntity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let token_input =
             cx.new(|cx| InputField::new(window, cx, "Paste your Jira API token").masked(true));
         let settings_subscription =
@@ -132,6 +139,7 @@ impl CtrlPanel {
         });
 
         let mut this = Self {
+            workspace,
             focus_handle: cx.focus_handle(),
             position: DockPosition::Left,
             jira_settings: None,
@@ -380,6 +388,33 @@ impl CtrlPanel {
         }
     }
 
+    fn open_task(&mut self, issue: &JiraIssue, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(settings), Some(api_token)) =
+            (self.jira_settings.clone(), self.jira_token.clone())
+        else {
+            return;
+        };
+        let key = issue.key.clone();
+        let summary = issue.summary.clone();
+        self.workspace
+            .update(cx, |workspace, cx| {
+                let existing = workspace
+                    .items_of_type::<JiraTaskView>(cx)
+                    .find(|view| view.read(cx).key() == key);
+                match existing {
+                    Some(existing) => {
+                        workspace.activate_item(&existing, true, true, window, cx);
+                    }
+                    None => {
+                        let view =
+                            cx.new(|cx| JiraTaskView::new(settings, api_token, key, summary, cx));
+                        workspace.add_item_to_active_pane(Box::new(view), None, true, window, cx);
+                    }
+                }
+            })
+            .log_err();
+    }
+
     fn toggle_status_collapsed(&mut self, status: &str, cx: &mut Context<Self>) {
         if !self.collapsed_statuses.remove(status) {
             self.collapsed_statuses.insert(status.to_string());
@@ -462,6 +497,7 @@ impl CtrlPanel {
                             .when(is_open, |this| {
                                 this.children(issues.into_iter().map(|issue| {
                                     let url = settings.issue_url(&issue.key);
+                                    let clicked_issue = issue.clone();
                                     ListItem::new(SharedString::from(format!("jira-{}", issue.key)))
                                         .spacing(ListItemSpacing::Sparse)
                                         .child(
@@ -479,7 +515,15 @@ impl CtrlPanel {
                                                         .truncate(),
                                                 ),
                                         )
-                                        .on_click(move |_, _, cx| cx.open_url(&url))
+                                        .on_click(cx.listener(
+                                            move |this, event: &ClickEvent, window, cx| {
+                                                if event.modifiers().platform {
+                                                    cx.open_url(&url);
+                                                } else {
+                                                    this.open_task(&clicked_issue, window, cx);
+                                                }
+                                            },
+                                        ))
                                 }))
                             })
                     }),
